@@ -16,6 +16,7 @@ export interface AutoModeConfig {
 }
 
 interface RawSettings {
+  additionalDirectories?: string[]
   defaultMode?: string
   autoMode?: { environment?: string[]; allow?: string[]; soft_deny?: string[] }
   classifierModel?: string
@@ -84,6 +85,8 @@ export function loadSettings(workspace: string, env: NodeJS.ProcessEnv = process
     allow: collect(layers, (data) => data.rules?.allow),
   }
   const protectedNames = pick((data) => (data.protectedNames && data.protectedNames.length > 0 ? data.protectedNames : undefined)) ?? []
+  // 额外目录按层拼接：声明过一次就生效，重复的去掉。
+  const additionalDirectories = [...new Set(collect(layers, (data) => data.additionalDirectories).map((item) => expandDir(item, workspace)))]
   const rawMode = pick((data) => data.defaultMode)
   const defaultMode: Mode = rawMode && isMode(rawMode) ? rawMode : "default"
   if (rawMode && !isMode(rawMode)) problems.push(t("settingsUnknownMode", { mode: rawMode }))
@@ -92,7 +95,7 @@ export function loadSettings(workspace: string, env: NodeJS.ProcessEnv = process
   if (rawLocale && !isLocalePreference(rawLocale)) problems.push(t("settingsUnknownLocale", { locale: rawLocale }))
 
   return {
-    policy: { protectedNames, rules },
+    policy: { protectedNames, additionalDirectories, rules },
     defaultMode,
     classifierModel: pick((data) => data.classifierModel),
     locale,
@@ -104,6 +107,39 @@ export function loadSettings(workspace: string, env: NodeJS.ProcessEnv = process
     loaded,
     problems,
   }
+}
+
+function expandDir(value: string, workspace: string): string {
+  const text = value.trim()
+  if (text.startsWith("~/")) return resolve(homedir(), text.slice(2))
+  if (text === "~") return homedir()
+  if (/^[A-Za-z]:[\/]/.test(text) || text.startsWith("\\\\")) return resolve(text)
+  return resolve(workspace, text)
+}
+
+export interface Layer {
+  name: string
+  path: string
+  ok: boolean
+  present: boolean
+  data?: RawSettings
+}
+
+export function loadLayers(workspace: string, env: NodeJS.ProcessEnv = process.env): Layer[] {
+  return settingsPaths(workspace, env).map((source) => {
+    let text: string
+    try {
+      text = readFileSync(source.path, "utf8")
+    } catch (error) {
+      const code = (error as { code?: string }).code
+      return { ...source, ok: code === "ENOENT", present: false }
+    }
+    try {
+      return { ...source, ok: true, present: true, data: JSON.parse(text) as RawSettings }
+    } catch {
+      return { ...source, ok: false, present: true }
+    }
+  })
 }
 
 function collect(

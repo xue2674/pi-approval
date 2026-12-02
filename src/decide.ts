@@ -46,6 +46,8 @@ export interface RuleSets {
 
 export interface Policy {
   protectedNames: string[]
+  // 额外工作目录：声明过的目录按工作区对待，不再因为「在工作区外」而询问。
+  additionalDirectories?: string[]
   rules?: RuleSets
 }
 
@@ -136,7 +138,7 @@ export function isReadOnlyBrowse(segment: string, shell: ShellKind, workspace: s
     if (!isPathLike(word)) continue
     const literal = stripQuotes(word)
     const resolved = resolvePath(literal, workspace)
-    if (!insideWorkspace(resolved, workspace)) return false
+    if (!insideScopes(resolved, workspace, policy.additionalDirectories)) return false
     if (isProtected(resolved, policy)) return false
   }
   return true
@@ -230,12 +232,16 @@ function defaultDecision(request: Request, analyses: SegmentAnalysis[], shell: S
     return ask(t("commandAsk"))
   }
   if (request.action === "read") {
-    return pathTargets.every((path) => insideWorkspace(path, request.workspace))
+    return pathTargets.every((path) => insideScopes(path, request.workspace, policy.additionalDirectories))
       ? { decision: "allow", reason: t("workspaceRead") }
       : ask(t("outsideRead"))
   }
   if (request.action === "write" || request.action === "edit") {
-    return ask(pathTargets.some((path) => !insideWorkspace(path, request.workspace)) ? t("outsideWrite") : t("editAsk"))
+    return ask(
+      pathTargets.some((path) => !insideScopes(path, request.workspace, policy.additionalDirectories))
+        ? t("outsideWrite")
+        : t("editAsk"),
+    )
   }
   if (request.action === "network") return ask(t("networkAsk"))
   return ask(t("defaultAsk"))
@@ -492,13 +498,13 @@ function findRedirectProblem(analyses: SegmentAnalysis[], workspace: string, pol
       if (/[*?]/.test(target)) return t("redirectGlob")
       if (/^~/.test(target)) return t("redirectHome")
       const path = resolvePath(target, workspace)
-      if (!insideWorkspace(path, workspace)) return t("redirectOutside")
+      if (!insideScopes(path, workspace, policy.additionalDirectories)) return t("redirectOutside")
       if (isProtected(path, policy)) return t("protectedPath")
     }
     for (const target of item.inputs) {
       if (/^~/.test(target)) return t("inputHome")
       const path = resolvePath(target, workspace)
-      if (!insideWorkspace(path, workspace)) return t("inputOutside")
+      if (!insideScopes(path, workspace, policy.additionalDirectories)) return t("inputOutside")
     }
   }
   return undefined
@@ -556,6 +562,10 @@ function isProtected(path: string, policy: Policy): boolean {
 
 export function pathInsideWorkspace(path: string, workspace: string): boolean {
   return insideWorkspace(path, workspace)
+}
+
+export function insideScopes(path: string, workspace: string, additional: string[] = []): boolean {
+  return insideWorkspace(path, workspace) || additional.some((dir) => insideWorkspace(path, dir))
 }
 
 function insideWorkspace(path: string, workspace: string): boolean {

@@ -78,3 +78,18 @@ test("没有项目配置时只剩包内默认，缺文件不报问题", () => {
     rmSync(workspace, { recursive: true, force: true })
   }
 })
+
+test("额外工作目录按层合并并展开 ~", () => {
+  const workspace = scratch()
+  try {
+    write(join(workspace, "approval", "policy.json"), { additionalDirectories: ["sub", "~/dotfiles"] })
+    write(join(workspace, ".pi", "approval.local.json"), { additionalDirectories: ["sub", "other"] })
+    const dirs = loadSettings(workspace).policy.additionalDirectories ?? []
+    assert.equal(dirs.length, 3)
+    assert.ok(dirs.some((dir) => dir.endsWith("other")))
+    assert.ok(dirs.some((dir) => dir.endsWith("dotfiles")))
+    assert.ok(dirs.some((dir) => dir.includes("sub")))
+  } finally {
+    rmSync(workspace, { recursive: true, force: true })
+  }
+})

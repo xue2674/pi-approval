@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
-import { appendFileSync, existsSync, statSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import {
   decide,
   emptyGrants,
@@ -16,7 +16,7 @@ import { resolveLocale, setLocale, t } from "./i18n.ts"
 import { grantsPath, loadGrantRules, saveGrantRule } from "./store.ts"
 import { classify } from "./classifier.ts"
 import { MODES, applyMode, isMode, modeLabel, type Mode } from "./modes.ts"
-import { loadSettings, settingsPaths, type Settings } from "./settings.ts"
+import { loadLayers, loadSettings, settingsPaths, type Settings } from "./settings.ts"
 
 let settings: Settings = loadSettings(process.cwd())
 let mode: Mode = settings.defaultMode
@@ -25,6 +25,14 @@ let autoStreak = 0
 let autoTotal = 0
 let autoPaused = false
 let grants = emptyGrants()
+// 「最近拦下」列表，给 /approval-denials 用；只留最近 20 条。
+interface Denial {
+  at: string
+  tool: string
+  source: string
+  reason: string
+}
+const denials: Denial[] = []
 let loadedFor: string | undefined
 let loadedSignature = ""
 
@@ -91,6 +99,77 @@ function approvalExtension(pi: ExtensionAPI) {
     for (const problem of settings.problems) ctx.ui.notify(problem, "warning")
   })
 
+  pi.registerCommand("approval-rules", {
+    description: t("rulesHeader", { count: "N" }),
+    handler: async (_args, ctx) => {
+      ensureFor(ctx.cwd)
+      const layers = loadLayers(ctx.cwd).filter((layer) => layer.present)
+      const lines = [t("rulesHeader", { count: String(layers.length) })]
+      for (const layer of layers) {
+        if (!layer.ok) {
+          lines.push(t("rulesLayer", { layer: layer.name, deny: "?", ask: "?", allow: "?" }))
+          continue
+        }
+        const rules = layer.data?.rules
+        const size = (list?: string[]) => (list && list.length > 0 ? String(list.length) : t("rulesLayerEmpty"))
+        lines.push(
+          t("rulesLayer", {
+            layer: layer.name,
+            deny: size(rules?.deny),
+            ask: size(rules?.ask),
+            allow: size(rules?.allow),
+          }),
+        )
+      }
+      const dirs = settings.policy.additionalDirectories ?? []
+      if (dirs.length > 0) lines.push(t("rulesDirs", { dirs: dirs.join(", ") }))
+      ctx.ui.notify(lines.join(String.fromCharCode(10)), "info")
+    },
+  })
+
+  pi.registerCommand("approval-denials", {
+    description: t("denialsHeader", { count: "N" }),
+    handler: async (_args, ctx) => {
+      if (denials.length === 0) {
+        ctx.ui.notify(t("denialsEmpty"), "info")
+        return
+      }
+      const lines = [t("denialsHeader", { count: String(denials.length) })]
+      for (const item of denials) {
+        lines.push(t("denialEntry", { time: item.at, tool: item.tool, source: item.source, reason: item.reason }))
+      }
+      ctx.ui.notify(lines.join(String.fromCharCode(10)), "info")
+    },
+  })
+
+  pi.registerCommand("add-dir", {
+    description: t("addDirUsage"),
+    handler: async (args, ctx) => {
+      const wanted = (args ?? "").trim()
+      if (!wanted) {
+        ctx.ui.notify(t("addDirUsage"), "warning")
+        return
+      }
+      const target = resolve(ctx.cwd, wanted.startsWith("~") ? wanted.replace("~", process.env.USERPROFILE ?? process.env.HOME ?? "~") : wanted)
+      const file = settingsPaths(ctx.cwd).find((item) => item.name === "local")?.path
+      if (!file) {
+        ctx.ui.notify(t("addDirFailed", { error: "local layer path" }), "warning")
+        return
+      }
+      try {
+        const current = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>) : {}
+        const list = Array.isArray(current.additionalDirectories) ? (current.additionalDirectories as string[]) : []
+        if (!list.includes(target)) list.push(target)
+        mkdirSync(dirname(file), { recursive: true })
+        writeFileSync(file, `${JSON.stringify({ ...current, additionalDirectories: list }, null, 2)}` + String.fromCharCode(10), "utf8")
+        ensureFor(ctx.cwd)
+        ctx.ui.notify(t("addDirAdded", { path: target }), "info")
+      } catch (error) {
+        ctx.ui.notify(t("addDirFailed", { error: error instanceof Error ? error.message : String(error) }), "warning")
+      }
+    },
+  })
+
   pi.registerCommand("approval-mode", {
     description: t("modeUsage", { modes: MODES.join(" | ") }),
     handler: async (args, ctx) => {
@@ -123,14 +202,20 @@ function approvalExtension(pi: ExtensionAPI) {
     if (!request) return undefined
 
     const blocked = guard?.(request)
-    if (blocked) return blocked
+    if (blocked) {
+      recordDenial(request, t("denialSourceSandbox"), blocked.reason ?? "")
+      return blocked
+    }
 
     const currentMode: Mode = autoPaused && mode === "auto" ? "default" : mode
     const base = decide(request, settings.policy, grants, { ignoreBroadAllow: currentMode === "auto" })
     const result = applyMode(base, request, currentMode)
     debugLog(ctx.cwd, `decide ${result.decision} ${result.reason} (mode ${mode}) :: ${JSON.stringify(request)}`)
     if (result.decision === "allow") return undefined
-    if (result.decision === "deny") return { block: true, reason: result.reason }
+    if (result.decision === "deny") {
+      recordDenial(request, t("denialSourceRule"), result.reason)
+      return { block: true, reason: result.reason }
+    }
 
     if (result.decision === "classify") {
       const verdict = await classify(completer(ctx), request, settings.autoMode)
@@ -141,6 +226,7 @@ function approvalExtension(pi: ExtensionAPI) {
       }
       autoStreak += 1
       autoTotal += 1
+      recordDenial(request, t("denialSourceClassifier"), verdict.reason)
       if (autoStreak >= 3 || autoTotal >= 20) {
         autoPaused = true
         ctx.ui.notify(t("autoPaused", { reason: autoStreak >= 3 ? t("autoPauseStreak") : t("autoPauseTotal") }), "warning")
@@ -173,6 +259,7 @@ ${describe(request)}`, options.map((option) => option.label))
       return undefined
     }
     if (picked.key === "no") {
+      recordDenial(request, t("denialSourceUser"), result.reason)
       const feedback = (await ctx.ui.input(t("denyFeedbackTitle"), t("denyFeedbackPlaceholder")))?.trim()
       if (feedback) return { block: true, reason: t("deniedWithNote", { note: feedback }) }
       return { block: true, terminate: true, reason: t("deniedEnd") }
@@ -185,6 +272,12 @@ ${describe(request)}`, options.map((option) => option.label))
     }
     return undefined
   })
+}
+
+function recordDenial(request: Request, source: string, reason: string): void {
+  const tool = request.command ? `${request.tool}: ${request.command}` : (request.path ?? request.url ?? request.tool)
+  denials.unshift({ at: new Date().toLocaleTimeString(), tool, source, reason })
+  if (denials.length > 20) denials.length = 20
 }
 
 type ModelChoice = { provider: string; id: string }

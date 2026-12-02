@@ -80,7 +80,15 @@ Do you want to proceed?
 4. `<工作区>/.pi/approval.local.json`（本地，不入库）
 5. `PI_APPROVAL_MANAGED` 指向的文件（企业）
 
-标量项（`defaultMode`、`classifierModel`、`locale`、`protectedNames`）取最强的、设了值的那一层。
+标量项（`defaultMode`、`classifierModel`、`locale`、`protectedNames`）取最强的、设了值的那一层；`additionalDirectories` 和 `autoMode` 的列表按层拼接。
+
+工作区之外的目录默认会询问，声明过的除外：
+
+```json
+{ "additionalDirectories": ["~/dotfiles", "G:/other-project"] }
+```
+
+`/add-dir <路径>` 会替你把它写进本地层。
 
 规则写法：
 
@@ -123,6 +131,13 @@ Do you want to proceed?
 连续 3 次、或单会话累计 20 次被分类器拦截，`auto` 会自动暂停，退回逐条询问；`/approval-mode auto` 可以恢复。
 
 没有可用模型、调用失败、返回解析不了，一律**拒绝**——未经审查的动作不会执行。模型取 `classifierModel`，其次 `PI_APPROVAL_CLASSIFIER_MODEL`，再其次自动挑一个 id 看起来是小型/快速的可用模型。请求计入你自己的用量。
+
+## 命令
+
+- `/approval-mode [模式]` —— 看或切换模式
+- `/approval-rules` —— 列出生效的规则层，以及每层各有多少条
+- `/approval-denials` —— 最近 20 条被拦下的动作，含原因和来源（规则、分类器、沙箱、或你自己选的「否」）
+- `/add-dir <路径>` —— 加一个额外工作目录
 
 ## 语言
 

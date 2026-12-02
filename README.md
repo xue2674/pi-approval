@@ -80,7 +80,15 @@ Layers are merged weakest-to-strongest; rule arrays concatenate in this order (f
 4. `<workspace>/.pi/approval.local.json` (local, not committed)
 5. `PI_APPROVAL_MANAGED` → path to a managed file (enterprise)
 
-Scalars (`defaultMode`, `classifierModel`, `locale`, `protectedNames`) take the strongest layer that sets them.
+Scalars (`defaultMode`, `classifierModel`, `locale`, `protectedNames`) take the strongest layer that sets them; `additionalDirectories` and `autoMode` lists concatenate.
+
+Directories outside the workspace prompt as before unless they are listed:
+
+```json
+{ "additionalDirectories": ["~/dotfiles", "G:/other-project"] }
+```
+
+`/add-dir <path>` appends one to the local layer for you.
 
 Rule syntax:
 
@@ -123,6 +131,13 @@ Optional context for the classifier, merged across layers:
 If the classifier blocks 3 actions in a row, or 20 in one session, `auto` pauses and every action goes back to prompting; `/approval-mode auto` resumes it.
 
 No model, a failed call, or unparseable output all mean **deny** — unreviewed actions never run. The model is `classifierModel` if set, otherwise `PI_APPROVAL_CLASSIFIER_MODEL`, otherwise the first available model whose id looks like a small/fast one. Requests are billed to you.
+
+## Commands
+
+- `/approval-mode [mode]` — show or switch the mode
+- `/approval-rules` — list the rule layers in effect and how many rules each holds
+- `/approval-denials` — the last 20 actions that were blocked, with reason and source (rule, classifier, sandbox, or your own "No")
+- `/add-dir <path>` — add an additional working directory
 
 ## Language
 

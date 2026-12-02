@@ -264,3 +264,11 @@ test("bypassPermissions 下删除受保护路径仍询问", () => {
   const decided = decide(request1, policy, emptyGrants())
   assert.equal(applyMode(decided, request1, "bypassPermissions").decision, "ask")
 })
+
+test("额外工作目录里的读取按工作区对待", () => {
+  const extra = process.platform === "win32" ? "C:\extra-scope" : "/extra-scope"
+  const scoped = { ...policy, additionalDirectories: [extra] }
+  const read = request({ action: "read", path: `${extra}/notes.txt` })
+  assert.equal(decide(read, scoped, emptyGrants()).decision, "allow")
+  assert.equal(decide(read, policy, emptyGrants()).decision, "ask")
+})
