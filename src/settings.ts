@@ -40,7 +40,7 @@ export function settingsPaths(workspace: string, env: NodeJS.ProcessEnv = proces
   const managed = env.PI_APPROVAL_MANAGED
   if (managed && managed.trim()) list.push({ name: "enterprise", path: resolve(managed.trim()) })
   list.push({ name: "local", path: join(workspace, ".pi", "approval.local.json") })
-  list.push({ name: "project", path: resolve(workspace, "approval", "policy.json") })
+  list.push({ name: "project", path: join(workspace, ".pi", "approval.json") })
   list.push({ name: "user", path: join(homedir(), ".pi", "approval.json") })
   // 包内自带默认策略，最弱的一层：没有它，装完包也没有凭证拒绝规则。
   list.push({ name: "package", path: fileURLToPath(new URL("../policy.json", import.meta.url)) })

@@ -21,7 +21,7 @@ test("规则按企业、本地、项目顺序拼接，先命中的先生效", ()
   const enterprise = join(workspace, "enterprise.json")
   try {
     write(enterprise, { rules: { deny: ["Bash(npm publish *)"], allow: ["Read(**/*.md)"] } })
-    write(join(workspace, "approval", "policy.json"), { rules: { deny: ["Bash(git push *)"], ask: ["Edit(./src/**)"] } })
+    write(join(workspace, ".pi", "approval.json"), { rules: { deny: ["Bash(git push *)"], ask: ["Edit(./src/**)"] } })
     write(join(workspace, ".pi", "approval.local.json"), { rules: { allow: ["Bash(npm test)"] } })
     const settings = loadSettings(workspace, { PI_APPROVAL_MANAGED: enterprise })
     const deny = settings.policy.rules?.deny ?? []
@@ -39,7 +39,7 @@ test("规则按企业、本地、项目顺序拼接，先命中的先生效", ()
 test("标量取优先级最高的一层，坏 JSON 只记问题不中断", () => {
   const workspace = scratch()
   try {
-    write(join(workspace, "approval", "policy.json"), { defaultMode: "acceptEdits", classifierModel: "p/project", protectedNames: ["x.json"] })
+    write(join(workspace, ".pi", "approval.json"), { defaultMode: "acceptEdits", classifierModel: "p/project", protectedNames: ["x.json"] })
     write(join(workspace, ".pi", "approval.local.json"), { defaultMode: "auto", protectedNames: ["y.json"] })
     const settings = loadSettings(workspace, {})
     assert.equal(settings.defaultMode, "auto")
@@ -82,7 +82,7 @@ test("没有项目配置时只剩包内默认，缺文件不报问题", () => {
 test("额外工作目录按层合并并展开 ~", () => {
   const workspace = scratch()
   try {
-    write(join(workspace, "approval", "policy.json"), { additionalDirectories: ["sub", "~/dotfiles"] })
+    write(join(workspace, ".pi", "approval.json"), { additionalDirectories: ["sub", "~/dotfiles"] })
     write(join(workspace, ".pi", "approval.local.json"), { additionalDirectories: ["sub", "other"] })
     const dirs = loadSettings(workspace).policy.additionalDirectories ?? []
     assert.equal(dirs.length, 3)

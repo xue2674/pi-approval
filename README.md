@@ -76,7 +76,7 @@ Layers are merged weakest-to-strongest; rule arrays concatenate in this order (f
 
 1. bundled `policy.json` (default credential denies and protected names)
 2. `~/.pi/approval.json` (user)
-3. `<workspace>/approval/policy.json` (project)
+3. `<workspace>/.pi/approval.json` (project)
 4. `<workspace>/.pi/approval.local.json` (local, not committed)
 5. `PI_APPROVAL_MANAGED` → path to a managed file (enterprise)
 

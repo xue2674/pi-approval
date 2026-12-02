@@ -10,12 +10,12 @@ const { default: approval } = await import("../src/index.ts")
 
 const REMEMBER = "Yes, and don't ask again for: "
 const workspace = mkdtempSync(join(tmpdir(), "pi-approval-"))
-mkdirSync(join(workspace, "approval"), { recursive: true })
-copyFileSync(new URL("../policy.json", import.meta.url), join(workspace, "approval", "policy.json"))
+mkdirSync(join(workspace, ".pi"), { recursive: true })
+copyFileSync(new URL("../policy.json", import.meta.url), join(workspace, ".pi", "approval.json"))
 
-// 文案语言由 <ws>/approval/policy.json 的 locale 决定，测试里显式改写，不依赖本机设置。
+// 文案语言由 <ws>/.pi/approval.json 的 locale 决定，测试里显式改写，不依赖本机设置。
 function setPolicyLocale(locale: "zh" | "en"): void {
-  const file = join(workspace, "approval", "policy.json")
+  const file = join(workspace, ".pi", "approval.json")
   const policy = JSON.parse(readFileSync(file, "utf8")) as { locale?: string }
   writeFileSync(file, JSON.stringify({ ...policy, locale }, null, 2))
 }

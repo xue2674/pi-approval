@@ -76,7 +76,7 @@ Do you want to proceed?
 
 1. 包内 `policy.json`（默认的凭证拒绝规则和受保护名单）
 2. `~/.pi/approval.json`（用户）
-3. `<工作区>/approval/policy.json`（项目）
+3. `<工作区>/.pi/approval.json`（项目）
 4. `<工作区>/.pi/approval.local.json`（本地，不入库）
 5. `PI_APPROVAL_MANAGED` 指向的文件（企业）
 
