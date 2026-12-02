@@ -1,5 +1,7 @@
 # pi-approval
 
+English · [中文说明](README.zh-CN.md)
+
 Approval prompts for [Pi](https://github.com/badlogic/pi-mono) that follow Claude Code's permission model: six modes, layered rule files, English/Chinese text, and an optional background classifier for `auto` mode.
 
 It is an extension, not a sandbox. Tool calls still run with your user's permissions — this decides **when to ask and when to refuse**, not what the OS allows. If you need an actual boundary, pair it with a platform sandbox.
@@ -115,6 +117,10 @@ All user-visible text ships in Chinese and English, switched as a whole (reasons
 ```
 
 `system` (default) follows `LC_ALL` / `LANG` / the OS locale; `zh` and `en` pin it. `PI_APPROVAL_LOCALE=zh|en` overrides per session.
+
+## Other languages
+
+- [中文说明](README.zh-CN.md)
 
 ## Limits
 
