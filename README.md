@@ -61,7 +61,7 @@ Do you want to proceed?
 |---|---|
 | `default` | Workspace reads and read-only browsing run; edits, commands, network ask |
 | `acceptEdits` | Also accepts workspace edits and common file commands (`mkdir`, `touch`, `mv`, `cp`) |
-| `plan` | Read-only: edits and writes are refused, commands still ask |
+| `plan` | Read-only: edits, writes and commands are refused; read-only browsing still runs |
 | `auto` | Unresolved actions go to the background classifier; safe ones run, risky ones are blocked with the policy name |
 | `dontAsk` | Anything that would prompt is refused instead |
 | `bypassPermissions` | Never prompts, except deny rules, protected paths and critical deletes |

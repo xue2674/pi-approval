@@ -38,7 +38,7 @@ test("acceptEdits：工作区内编辑与常见文件命令放行，其他命令
 test("plan：不弹修改，读取照常", () => {
   assert.equal(verdict({ action: "read", path: "src/app.ts" }, "plan").decision, "allow")
   assert.equal(verdict({ action: "edit", path: "src/app.ts" }, "plan").decision, "deny")
-  assert.equal(verdict({ action: "command", command: "npm test", shell: "shell" }, "plan").decision, "ask")
+  assert.equal(verdict({ action: "command", command: "npm test", shell: "shell" }, "plan").decision, "deny")
 })
 
 test("auto：工作区内编辑直接放行，其余交给分类器", () => {
@@ -106,5 +106,5 @@ test("分类器：解析 JSON 判定，坏输入按拒绝处理", async () => {
 test("plan 模式写文件也拒绝，只读命令照常放行", () => {
   assert.equal(verdict({ action: "write", path: "notes/a.md" }, "plan").decision, "deny")
   assert.equal(verdict({ action: "command", command: "ls notes", shell: "shell" }, "plan").decision, "allow")
-  assert.equal(verdict({ action: "command", command: "npm test", shell: "shell" }, "plan").decision, "ask")
+  assert.equal(verdict({ action: "command", command: "npm test", shell: "shell" }, "plan").decision, "deny")
 })

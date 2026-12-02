@@ -53,6 +53,7 @@ export const MESSAGES = {
   denyFeedbackTitle: { zh: "拒绝后可写一句要怎么改（留空则结束回合）", en: "Optional: say what should change (leave empty to end the turn)" },
   denyFeedbackPlaceholder: { zh: "例如：别删目录，只清理缓存", en: "e.g. don't delete the directory, just clear the cache" },
   noUiAsk: { zh: "{reason}。没有界面，询问无法弹出，已拒绝", en: "{reason}. No UI is available, so the prompt cannot be shown; denied" },
+  planCommandDenied: { zh: "plan 模式只读，不执行命令", en: "plan mode is read-only; commands are not run" },
   classifierBlocked: { zh: "分类器拦截{policy}：{reason}", en: "Classifier blocked{policy}: {reason}" },
 
   modeUsage: { zh: "用法：/approval-mode {modes}", en: "Usage: /approval-mode {modes}" },

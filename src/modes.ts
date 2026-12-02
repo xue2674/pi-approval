@@ -86,8 +86,11 @@ export function applyMode(result: Result, request: Request, mode: Mode): Result 
     }
     return { decision: "classify", reason: result.reason }
   }
-  if (mode === "plan" && (request.action === "edit" || request.action === "write")) {
-    return { decision: "deny", reason: t("planReadonly") }
+  // plan 模式对齐 Claude：不改文件，也不执行命令；只读查看类命令在 decide() 里已经被放行，
+  // 走不到这里，所以这里拒绝的都是需要动手的命令。
+  if (mode === "plan") {
+    if (request.action === "edit" || request.action === "write") return { decision: "deny", reason: t("planReadonly") }
+    if (request.action === "command") return { decision: "deny", reason: t("planCommandDenied") }
   }
   if (mode === "bypassPermissions") return { decision: "allow", reason: t("bypassAllow", { reason: result.reason }) }
   if (mode === "dontAsk") return { decision: "deny", reason: t("dontAskDenyUngranted", { reason: result.reason }) }
