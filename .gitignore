@@ -1,0 +1,6 @@
+node_modules/
+.pi/approval-grants.json
+.pi/approval-log.txt
+.pi/approval-debug
+.pi/approval.local.json
+pi-session-*.html

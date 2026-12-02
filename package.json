@@ -1,0 +1,42 @@
+{
+  "name": "pi-approval",
+  "version": "0.1.0",
+  "description": "Approval prompts for Pi with Claude Code's six permission modes, layered rule files, and a background risk classifier",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "approval",
+    "permissions",
+    "sandbox"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "files": [
+    "src/",
+    "policy.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xue2674/pi-approval.git"
+  },
+  "homepage": "https://github.com/xue2674/pi-approval",
+  "bugs": {
+    "url": "https://github.com/xue2674/pi-approval/issues"
+  }
+}
