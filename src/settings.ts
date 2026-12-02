@@ -9,8 +9,15 @@ import type { Policy, RuleSets } from "./decide.ts"
 import { isLocalePreference, t, type LocalePreference } from "./i18n.ts"
 import { isMode, type Mode } from "./modes.ts"
 
+export interface AutoModeConfig {
+  environment: string[]
+  allow: string[]
+  softDeny: string[]
+}
+
 interface RawSettings {
   defaultMode?: string
+  autoMode?: { environment?: string[]; allow?: string[]; soft_deny?: string[] }
   classifierModel?: string
   locale?: string
   protectedNames?: string[]
@@ -22,6 +29,7 @@ export interface Settings {
   defaultMode: Mode
   classifierModel?: string
   locale: LocalePreference
+  autoMode: AutoModeConfig
   loaded: { name: string; path: string; ok: boolean }[]
   problems: string[]
 }
@@ -88,6 +96,11 @@ export function loadSettings(workspace: string, env: NodeJS.ProcessEnv = process
     defaultMode,
     classifierModel: pick((data) => data.classifierModel),
     locale,
+    autoMode: {
+      environment: collect(layers, (data) => data.autoMode?.environment),
+      allow: collect(layers, (data) => data.autoMode?.allow),
+      softDeny: collect(layers, (data) => data.autoMode?.soft_deny),
+    },
     loaded,
     problems,
   }

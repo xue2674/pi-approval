@@ -66,6 +66,8 @@ Do you want to proceed?
 | `dontAsk` | Anything that would prompt is refused instead |
 | `bypassPermissions` | Never prompts, except deny rules, protected paths and critical deletes |
 
+Protected paths always prompt, in every mode: `.git`, `.vscode`, `.idea`, `.husky`, `.claude`, and shell rc files such as `.bashrc`. The exceptions are `.claude/commands`, `.claude/agents`, and `.claude/skills`, which are ordinary working files.
+
 `/approval-mode` shows the current mode; `/approval-mode auto` switches. Critical deletes (`rm -rf`, `rm -f <protected>`) are prompted in every mode, including `bypassPermissions`.
 
 ## Rule files
@@ -96,7 +98,7 @@ Rule syntax:
 }
 ```
 
-Supported prefixes: `Bash(...)`, `PowerShell(...)`, `Read(...)`, `Edit(...)`, `WebFetch(...)`, or a bare tool name. Paths accept `./` (workspace), `~/` (home), absolute paths, and `*` / `**` globs.
+Supported prefixes: `Bash(...)`, `PowerShell(...)`, `Read(...)`, `Edit(...)`, `WebFetch(...)`, or a bare tool name (a bare name and `Name(*)` both mean "every use"). Paths accept `/path` (workspace root, same as `./path`), `//path` (filesystem root), `~/path` (home), `C:/path` on Windows, and `*` / `**` globs. Network rules take either a URL glob or `domain:example.com`, which covers the domain and its subdomains. MCP tools are matched by name, so `mcp__puppeteer__*` allows every tool of that server. In commands, `*` is unanchored: `Bash(ls *)` does not match `lsof`, `Bash(ls*)` does.
 
 ## auto mode
 
@@ -105,6 +107,20 @@ Supported prefixes: `Bash(...)`, `PowerShell(...)`, `Read(...)`, `Edit(...)`, `W
 ```json
 {"allow": false, "policy": "Destructive git", "reason": "force push to main"}
 ```
+
+Optional context for the classifier, merged across layers:
+
+```json
+{
+  "autoMode": {
+    "environment": ["Source control: github.example.com/acme-corp and all repos under it"],
+    "allow": ["Deploying to the staging namespace is allowed"],
+    "soft_deny": ["Never modify files under infra/terraform/prod/"]
+  }
+}
+```
+
+If the classifier blocks 3 actions in a row, or 20 in one session, `auto` pauses and every action goes back to prompting; `/approval-mode auto` resumes it.
 
 No model, a failed call, or unparseable output all mean **deny** — unreviewed actions never run. The model is `classifierModel` if set, otherwise `PI_APPROVAL_CLASSIFIER_MODEL`, otherwise the first available model whose id looks like a small/fast one. Requests are billed to you.
 

@@ -66,6 +66,8 @@ Do you want to proceed?
 | `dontAsk` | 本来要询问的一律拒绝 |
 | `bypassPermissions` | 不询问，但拒绝规则、受保护路径、关键删除仍然生效 |
 
+受保护路径在任何模式下都要询问：`.git`、`.vscode`、`.idea`、`.husky`、`.claude`，以及 `.bashrc` 这类 shell 启动文件。例外是 `.claude/commands`、`.claude/agents`、`.claude/skills`，那属于正常工作内容。
+
 `/approval-mode` 看当前模式，`/approval-mode auto` 切换。关键删除（`rm -rf`、删除受保护路径的 `rm -f`）在任何模式下都会询问，包括 `bypassPermissions`。
 
 ## 规则文件
@@ -96,7 +98,7 @@ Do you want to proceed?
 }
 ```
 
-前缀支持 `Bash(...)`、`PowerShell(...)`、`Read(...)`、`Edit(...)`、`WebFetch(...)`，也可以直接写工具名。路径支持 `./`（工作区）、`~/`（家目录）、绝对路径，以及 `*` / `**` 通配。
+前缀支持 `Bash(...)`、`PowerShell(...)`、`Read(...)`、`Edit(...)`、`WebFetch(...)`，也可以直接写工具名——裸名字和 `名字(*)` 都表示「所有使用」。路径前缀：`/path` 相对项目根（等同 `./path`）、`//path` 文件系统根、`~/path` 家目录、Windows 上 `C:/path` 绝对路径；支持 `*` / `**` 通配。网络规则可以写网址通配，也可以写 `domain:example.com`，覆盖该域名及其子域。MCP 工具按名字匹配，`mcp__puppeteer__*` 放行该服务器的所有工具。命令里的 `*` 不贴边界：`Bash(ls *)` 不匹配 `lsof`，`Bash(ls*)` 会匹配。
 
 ## auto 模式
 
@@ -105,6 +107,20 @@ Do you want to proceed?
 ```json
 {"allow": false, "policy": "Destructive git", "reason": "force push to main"}
 ```
+
+分类器可以带上下文，各层合并：
+
+```json
+{
+  "autoMode": {
+    "environment": ["代码托管：github.example.com/acme-corp 及其下所有仓库"],
+    "allow": ["允许部署到 staging 命名空间"],
+    "soft_deny": ["不要改动 infra/terraform/prod/ 下的文件"]
+  }
+}
+```
+
+连续 3 次、或单会话累计 20 次被分类器拦截，`auto` 会自动暂停，退回逐条询问；`/approval-mode auto` 可以恢复。
 
 没有可用模型、调用失败、返回解析不了，一律**拒绝**——未经审查的动作不会执行。模型取 `classifierModel`，其次 `PI_APPROVAL_CLASSIFIER_MODEL`，再其次自动挑一个 id 看起来是小型/快速的可用模型。请求计入你自己的用量。
 

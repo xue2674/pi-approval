@@ -10,6 +10,7 @@ import {
   networkRuleMatches,
   parseRule,
   pathRuleMatches,
+  toolRuleMatches,
   type Rule,
   type ShellKind,
 } from "./rules.ts"
@@ -284,7 +285,7 @@ function matches(rule: Rule, context: MatchContext): boolean {
   if (rule.kind === "network") {
     return context.request.action === "network" && networkRuleMatches(rule, context.request.url ?? "")
   }
-  return context.request.tool === rule.pattern
+  return toolRuleMatches(rule, context.request.tool)
 }
 
 function parseRules(list: string[]): Rule[] {
@@ -536,9 +537,21 @@ function isCriticalDelete(part: string): boolean {
   return false
 }
 
+// Claude 的受保护目录里，.claude 的 commands/agents/skills 是例外：那是正常的工作内容。
+const PROTECTED_EXCEPTIONS: Record<string, string[]> = {
+  ".claude": ["commands", "agents", "skills"],
+}
+
 function isProtected(path: string, policy: Policy): boolean {
-  const parts = path.split(/[\\/]/).filter(Boolean)
-  return parts.some((part) => policy.protectedNames.some((name) => name.toLowerCase() === part.toLowerCase()))
+  const parts = path.split(/[\\/]/).filter(Boolean).map((part) => part.toLowerCase())
+  for (let index = 0; index < parts.length; index += 1) {
+    const hit = policy.protectedNames.some((name) => name.toLowerCase() === parts[index])
+    if (!hit) continue
+    const exceptions = PROTECTED_EXCEPTIONS[parts[index]]
+    if (exceptions && exceptions.includes(parts[index + 1] ?? "")) continue
+    return true
+  }
+  return false
 }
 
 export function pathInsideWorkspace(path: string, workspace: string): boolean {

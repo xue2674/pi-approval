@@ -116,6 +116,19 @@ Blocked by default (allow=false, policy is the parenthesised name):
   classifierCommand: { zh: "命令（{shell}）：{command}", en: "Command ({shell}): {command}" },
   classifierUrl: { zh: "网址：{url}", en: "URL: {url}" },
   classifierQuestion: { zh: "这个动作可以自动执行吗？只输出 JSON。", en: "May this action run automatically? Output JSON only." },
+  classifierEnvironment: { zh: "环境背景（以此为准）：{items}", en: "Environment context (treat as authoritative): {items}" },
+  classifierAllowed: { zh: "用户明确允许的：{items}", en: "The user explicitly allows: {items}" },
+  classifierSoftDeny: { zh: "用户明确禁止的：{items}", en: "The user explicitly forbids: {items}" },
+  autoPaused: {
+    zh: "auto 已暂停：{reason}。后续动作恢复逐条询问；重新切到 auto 可恢复。",
+    en: "auto paused: {reason}. Actions go back to prompting; switch to auto again to resume.",
+  },
+  autoPauseStreak: { zh: "连续 3 次被分类器拦截", en: "blocked 3 times in a row" },
+  autoPauseTotal: { zh: "本会话累计 20 次被分类器拦截", en: "20 classifier blocks in this session" },
+  modeCurrentPaused: {
+    zh: "当前模式：{mode}（auto 已暂停，按 default 运行）。可选：{modes}",
+    en: "Current mode: {mode} (auto paused, running as default). Choose from: {modes}",
+  },
   classifierCallFailed: { zh: "分类器调用失败，按保守策略拒绝：{error}", en: "Classifier call failed; denying conservatively: {error}" },
   classifierUnparsable: {
     zh: "分类器没有给出可解析的判定，按保守策略拒绝",

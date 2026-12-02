@@ -9,7 +9,11 @@
     ".zshrc",
     ".zprofile",
     ".profile",
-    ".envrc"
+    ".envrc",
+    ".vscode",
+    ".idea",
+    ".husky",
+    ".claude"
   ],
   "rules": {
     "deny": [

@@ -48,7 +48,7 @@ const RULE_NAMES: Record<string, RuleKind> = {
 export function parseRule(raw: string, shellHint: ShellKind = "shell"): Rule | undefined {
   const text = raw.trim()
   if (!text || text.startsWith("#")) return undefined
-  const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(\s*(.*?)\s*\))?$/.exec(text)
+  const match = /^([A-Za-z_][A-Za-z0-9_]*(?:\*)?)\s*(?:\(\s*(.*?)\s*\))?$/.exec(text)
   if (!match) return undefined
   const name = match[1]
   const kind = RULE_NAMES[name]
@@ -102,7 +102,9 @@ function expandPathPattern(pattern: string, workspace: string): string {
   if (text.startsWith("~/")) return resolve(homedir(), text.slice(2))
   if (text.startsWith("~")) return resolve(homedir(), text.slice(1))
   if (text.startsWith("./")) return resolve(workspace, text.slice(2))
-  if (/^[A-Za-z]:[\\/]/.test(text) || text.startsWith("/") || text.startsWith("\\\\")) return text
+  if (/^[A-Za-z]:[\\/]/.test(text) || text.startsWith("\\\\")) return text
+  // Claude 的写法：单个 / 开头是相对项目根目录，// 才是文件系统绝对路径。
+  if (text.startsWith("/")) return resolve(workspace, text.slice(1))
   return resolve(workspace, text)
 }
 
@@ -135,9 +137,33 @@ export function commandRuleMatches(rule: Rule, segment: string, shell: ShellKind
 
 export function networkRuleMatches(rule: Rule, url: string): boolean {
   if (rule.kind !== "network") return false
-  if (rule.pattern === "*") return true
+  const pattern = rule.pattern.trim()
+  if (pattern === "*" || pattern === "") return true
+  if (/^WebSearch/i.test(rule.raw)) return url.length > 0
+  if (/^domain:/i.test(pattern)) return domainMatches(pattern.slice("domain:".length), url)
   const target = url.toLowerCase()
-  const domain = rule.pattern.toLowerCase()
-  if (rule.raw.startsWith("WebSearch")) return target.length > 0
-  return target.includes(domain) || globToRegex(domain).test(target)
+  const lowered = pattern.toLowerCase()
+  return target.includes(lowered) || globToRegex(lowered).test(target)
+}
+
+// WebFetch(domain:example.com)：匹配该域名及其子域，和 Claude 的写法一致。
+function domainMatches(spec: string, url: string): boolean {
+  const want = spec.trim().toLowerCase().replace(/^\*\./, "").replace(/^\*/, "")
+  if (!want) return false
+  let host: string
+  try {
+    host = new URL(url).hostname.toLowerCase()
+  } catch {
+    return false
+  }
+  return host === want || host.endsWith(`.${want}`)
+}
+
+export function toolRuleMatches(rule: Rule, toolName: string): boolean {
+  if (rule.kind !== "tool") return false
+  const pattern = rule.pattern.trim().toLowerCase()
+  if (pattern === "*" || pattern === "") return true
+  const target = toolName.toLowerCase()
+  if (pattern.includes("*")) return globToRegex(pattern).test(target)
+  return target === pattern
 }

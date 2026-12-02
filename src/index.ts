@@ -20,6 +20,10 @@ import { loadSettings, settingsPaths, type Settings } from "./settings.ts"
 
 let settings: Settings = loadSettings(process.cwd())
 let mode: Mode = settings.defaultMode
+// auto 的熔断：连续 3 次或累计 20 次被拦截就暂停，退回逐条询问（Claude 的做法）。
+let autoStreak = 0
+let autoTotal = 0
+let autoPaused = false
 let grants = emptyGrants()
 let loadedFor: string | undefined
 let loadedSignature = ""
@@ -92,7 +96,10 @@ function approvalExtension(pi: ExtensionAPI) {
     handler: async (args, ctx) => {
       const wanted = (args ?? "").trim()
       if (!wanted) {
-        ctx.ui.notify(t("modeCurrent", { mode: modeLabel(mode), modes: MODES.join(" | ") }), "info")
+        const text = autoPaused
+          ? t("modeCurrentPaused", { mode: modeLabel(mode), modes: MODES.join(" | ") })
+          : t("modeCurrent", { mode: modeLabel(mode), modes: MODES.join(" | ") })
+        ctx.ui.notify(text, "info")
         return
       }
       if (!isMode(wanted)) {
@@ -100,6 +107,9 @@ function approvalExtension(pi: ExtensionAPI) {
         return
       }
       mode = wanted
+      autoPaused = false
+      autoStreak = 0
+      autoTotal = 0
       ctx.ui.notify(t("modeChanged", { mode: modeLabel(mode) }), "info")
       if (mode === "bypassPermissions") {
         ctx.ui.notify(t("bypassWarning"), "warning")
@@ -115,16 +125,26 @@ function approvalExtension(pi: ExtensionAPI) {
     const blocked = guard?.(request)
     if (blocked) return blocked
 
-    const base = decide(request, settings.policy, grants, { ignoreBroadAllow: mode === "auto" })
-    const result = applyMode(base, request, mode)
+    const currentMode: Mode = autoPaused && mode === "auto" ? "default" : mode
+    const base = decide(request, settings.policy, grants, { ignoreBroadAllow: currentMode === "auto" })
+    const result = applyMode(base, request, currentMode)
     debugLog(ctx.cwd, `decide ${result.decision} ${result.reason} (mode ${mode}) :: ${JSON.stringify(request)}`)
     if (result.decision === "allow") return undefined
     if (result.decision === "deny") return { block: true, reason: result.reason }
 
     if (result.decision === "classify") {
-      const verdict = await classify(completer(ctx), request)
+      const verdict = await classify(completer(ctx), request, settings.autoMode)
       debugLog(ctx.cwd, `classifier ${JSON.stringify(verdict)}`)
-      if (verdict.allow) return undefined
+      if (verdict.allow) {
+        autoStreak = 0
+        return undefined
+      }
+      autoStreak += 1
+      autoTotal += 1
+      if (autoStreak >= 3 || autoTotal >= 20) {
+        autoPaused = true
+        ctx.ui.notify(t("autoPaused", { reason: autoStreak >= 3 ? t("autoPauseStreak") : t("autoPauseTotal") }), "warning")
+      }
       const policy = verdict.policy ? `［${verdict.policy}］` : ""
       return { block: true, reason: t("classifierBlocked", { policy, reason: verdict.reason }) }
     }
@@ -134,7 +154,7 @@ function approvalExtension(pi: ExtensionAPI) {
     }
 
     const rememberItems = rememberItemsFor(request)
-    const allowSwitchAuto = mode !== "auto" && mode !== "dontAsk" && mode !== "bypassPermissions" && request.tool !== "powershell"
+    const allowSwitchAuto = currentMode !== "auto" && currentMode !== "dontAsk" && currentMode !== "bypassPermissions" && request.tool !== "powershell"
     const options: Option[] = optionsFor(request, rememberItems, allowSwitchAuto)
     const choice = await ctx.ui.select(`${result.reason}
 
@@ -146,6 +166,9 @@ ${describe(request)}`, options.map((option) => option.label))
     }
     if (picked.key === "switchAuto") {
       mode = "auto"
+      autoPaused = false
+      autoStreak = 0
+      autoTotal = 0
       ctx.ui.notify(t("switchedAuto"), "info")
       return undefined
     }

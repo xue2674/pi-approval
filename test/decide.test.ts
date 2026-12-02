@@ -245,6 +245,20 @@ test("删受保护路径也要询问，普通文件删除不受影响", () => {
   assert.deepEqual(deleteTargets("ls -la"), [])
 })
 
+test("受保护目录：.vscode/.idea/.husky/.claude 写入要询问，.claude 的 commands/agents/skills 例外", () => {
+  const write = (path: string) => {
+    const item = request({ action: "write", path })
+    return applyMode(decide(item, policy, emptyGrants()), item, "acceptEdits")
+  }
+  for (const name of [".vscode/settings.json", ".idea/workspace.xml", ".husky/pre-commit", ".claude/settings.json"]) {
+    const result = write(`${workspace}/${name}`)
+    assert.equal(result.decision, "ask", name)
+    assert.equal(result.reason, "受保护路径仍询问", name)
+  }
+  assert.equal(write(`${workspace}/.claude/skills/x/SKILL.md`).decision, "allow")
+  assert.equal(write(`${workspace}/.claude/commands/run.md`).decision, "allow")
+})
+
 test("bypassPermissions 下删除受保护路径仍询问", () => {
   const request1 = request({ action: "command", command: "rm -f .bashrc", shell: "shell" })
   const decided = decide(request1, policy, emptyGrants())
