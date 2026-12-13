@@ -201,12 +201,16 @@ function approvalExtension(pi: ExtensionAPI) {
     const request = toRequest(event.toolName, event.input, ctx.cwd)
     if (!request) return undefined
 
+    // The host guard is independent of approval modes, including bypass.
+    // Passing this hook only permits evaluation; it does not confine execution.
     const blocked = guard?.(request)
     if (blocked) {
       recordDenial(request, t("denialSourceSandbox"), blocked.reason ?? "")
       return blocked
     }
 
+    // Pause auto decisions without losing the configured mode. The mode
+    // command explicitly clears the pause and its denial counters.
     const currentMode: Mode = autoPaused && mode === "auto" ? "default" : mode
     const base = decide(request, settings.policy, grants, { ignoreBroadAllow: currentMode === "auto" })
     const result = applyMode(base, request, currentMode)

@@ -116,6 +116,8 @@ export function pathRuleMatches(rule: Rule, path: string, workspace: string): bo
   return pathRuleRegex(rule.pattern, workspace).test(pathKey(path))
 }
 
+// A final standalone '*' allows zero or more arguments. Within a token,
+// '*' cannot cross whitespace but '**' can. Shell identity is checked separately.
 export function commandRuleRegex(pattern: string, shell: ShellKind): RegExp {
   const tokens = pattern.trim().split(/\s+/).filter(Boolean)
   if (tokens.length === 0) return /^.*$/i

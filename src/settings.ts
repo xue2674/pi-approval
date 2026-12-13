@@ -71,6 +71,8 @@ export function loadSettings(workspace: string, env: NodeJS.ProcessEnv = process
     }
   }
 
+  // Scalar overrides stop at the first defined value (including false).
+  // Rule lists instead accumulate so a higher layer cannot hide a lower deny.
   const pick = <T>(read: (data: RawSettings) => T | undefined): T | undefined => {
     for (const layer of layers) {
       const value = read(layer.data)

@@ -166,6 +166,10 @@ export function loadPolicy(path = new URL("../policy.json", import.meta.url)): P
   return JSON.parse(readFileSync(fileURLToPath(path), "utf8")) as Policy
 }
 
+/**
+ * Evaluate the base policy before mode handling. Shell targets are inferred
+ * from text, not observed filesystem accesses; an allow is not OS isolation.
+ */
 export function decide(
   request: Request,
   policy: Policy,
@@ -197,6 +201,8 @@ export function decide(
   const askRules = parseRules(policy.rules?.ask ?? [])
   const allowRules = [...parseRules(policy.rules?.allow ?? []), ...parseRules(grants.allow)]
 
+  // A deny or ask on one target applies to the entire invocation. Remembered
+  // grants participate only in the later allow phase, never in this ordering.
   for (const rule of deny) {
     if (matches(rule, context)) return { decision: "deny", reason: t("denyRule", { rule: rule.raw }) }
   }
@@ -263,12 +269,16 @@ function allowedByCoverage(
   }
   const sawCd = analyses.some((item) => /^(?:cd|Set-Location)\s/i.test(item.clean))
   const sawGit = analyses.some((item) => /^git\s/i.test(item.clean))
+  // A directory change can move Git into a different repository. Decline
+  // this allow shortcut rather than assuming all segments share the initial cwd.
   if (sawCd && sawGit) return undefined
 
   const covered = analyses.map((item) => {
     const hit = allowRules.find((rule) => rule.kind === "command" && commandRuleMatches(rule, item.clean, shell))
     return hit?.raw
   })
+  // At least one explicit match is required. Only read-only browsing can
+  // fill gaps; matching a single segment must not authorize its neighbors.
   if (!covered.some((raw) => raw !== undefined)) return undefined
   const allCovered = analyses.every(
     (item, index) => covered[index] !== undefined || isReadOnlyBrowse(item.clean, shell, request.workspace, policy),
@@ -375,6 +385,8 @@ function sessionGranted(request: Request, grants: Grants): boolean {
   return operation !== undefined && grants.operations.includes(operation)
 }
 
+// This is a lexical approximation, not a shell interpreter. Changes to
+// segment boundaries affect both approval checks and the rules we remember.
 export function splitCommand(command: string, _shell: ShellKind): string[] {
   const parts: string[] = []
   let buffer = ""
